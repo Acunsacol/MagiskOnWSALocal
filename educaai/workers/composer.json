@@ -1,0 +1,16 @@
+{
+  "name": "educaai/workers",
+  "description": "EDUCA.AI AI Workers — PHP 8.2",
+  "require": {
+    "php": "^8.2",
+    "predis/predis": "^2.2",
+    "guzzlehttp/guzzle": "^7.8",
+    "phpmailer/phpmailer": "^6.9",
+    "monolog/monolog": "^3.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "EducaAI\\": "ai/"
+    }
+  }
+}

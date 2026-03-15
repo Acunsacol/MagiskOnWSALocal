@@ -1,0 +1,210 @@
+version: '3.9'
+
+networks:
+  educaai_net:
+    driver: bridge
+  ollama_net:
+    external: true
+    name: ollama_net
+
+volumes:
+  educaai_postgres_data:
+  educaai_minio_data:
+  educaai_redis_data:
+
+services:
+  # ─────────────────────────────────────────────
+  # DATABASE
+  # ─────────────────────────────────────────────
+  educaai-postgres:
+    image: postgres:16-alpine
+    container_name: educaai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: educaai
+      POSTGRES_USER: educaai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-educaai_secret_2024}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=es_AR.UTF-8"
+    volumes:
+      - educaai_postgres_data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5435:5432"
+    networks:
+      - educaai_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U educaai -d educaai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────────
+  # CACHE / QUEUES
+  # ─────────────────────────────────────────────
+  educaai-redis:
+    image: redis:7-alpine
+    container_name: educaai-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - educaai_redis_data:/data
+    ports:
+      - "6382:6379"
+    networks:
+      - educaai_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─────────────────────────────────────────────
+  # OBJECT STORAGE
+  # ─────────────────────────────────────────────
+  educaai-minio:
+    image: minio/minio:latest
+    container_name: educaai-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-educaai_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-educaai_minio_2024}
+    volumes:
+      - educaai_minio_data:/data
+    ports:
+      - "9010:9000"
+      - "9011:9001"
+    networks:
+      - educaai_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # ─────────────────────────────────────────────
+  # API — Node.js/Express
+  # ─────────────────────────────────────────────
+  educaai-api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: educaai-api
+    restart: unless-stopped
+    depends_on:
+      educaai-postgres:
+        condition: service_healthy
+      educaai-redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://educaai:${POSTGRES_PASSWORD:-educaai_secret_2024}@educaai-postgres:5432/educaai
+      REDIS_URL: redis://educaai-redis:6379
+      JWT_SECRET: ${JWT_SECRET:-educaai_jwt_super_secret_2024_change_in_prod}
+      JWT_EXPIRES_IN: 7d
+      OLLAMA_URL: http://ollama:11434
+      MINIO_ENDPOINT: educaai-minio
+      MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-educaai_admin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-educaai_minio_2024}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@educaai.io}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-educaai_enc_key_32chars_minimum!!}
+    volumes:
+      - ./api/src:/app/src:ro
+    ports:
+      - "3001:3001"
+    networks:
+      - educaai_net
+      - ollama_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────────────────────────────────────
+  # FRONTEND — Next.js 14 PWA
+  # ─────────────────────────────────────────────
+  educaai-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: educaai-web
+    restart: unless-stopped
+    depends_on:
+      - educaai-api
+    environment:
+      NEXT_PUBLIC_API_URL: ${APP_URL:-http://localhost:3001}
+      NEXT_PUBLIC_APP_NAME: EDUCA.AI
+      NEXT_PUBLIC_GAME_CDN: ${GAME_CDN:-/games}
+    ports:
+      - "3000:3000"
+    networks:
+      - educaai_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────────────────────────────────────
+  # AI WORKER — PHP 8.2 (student + teacher agents)
+  # ─────────────────────────────────────────────
+  educaai-worker:
+    build:
+      context: ./workers
+      dockerfile: Dockerfile
+    container_name: educaai-worker
+    restart: unless-stopped
+    depends_on:
+      educaai-postgres:
+        condition: service_healthy
+      educaai-redis:
+        condition: service_healthy
+    environment:
+      DB_HOST: educaai-postgres
+      DB_PORT: 5432
+      DB_NAME: educaai
+      DB_USER: educaai
+      DB_PASS: ${POSTGRES_PASSWORD:-educaai_secret_2024}
+      REDIS_HOST: educaai-redis
+      REDIS_PORT: 6379
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: llama3.2:3b
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@educaai.io}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      WORKER_CONCURRENCY: 4
+      LOG_LEVEL: info
+    volumes:
+      - ./workers/ai:/app/ai:ro
+    networks:
+      - educaai_net
+      - ollama_net
+
+  # ─────────────────────────────────────────────
+  # NGINX REVERSE PROXY
+  # ─────────────────────────────────────────────
+  educaai-nginx:
+    image: nginx:alpine
+    container_name: educaai-nginx
+    restart: unless-stopped
+    depends_on:
+      - educaai-web
+      - educaai-api
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    ports:
+      - "8090:80"
+    networks:
+      - educaai_net
