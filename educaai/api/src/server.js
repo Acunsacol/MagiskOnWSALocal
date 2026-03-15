@@ -19,7 +19,9 @@ const lessonRoutes      = require('./routes/lessons');
 const gameRoutes        = require('./routes/games');
 const logRoutes         = require('./routes/logs');
 const aiRoutes          = require('./routes/ai');
+const statsRoutes       = require('./routes/stats');
 const adminRoutes       = require('./routes/admin');
+const fileRoutes        = require('./routes/files');
 
 const app  = express();
 const PORT = process.env.PORT || 3001;
@@ -59,6 +61,8 @@ app.use('/api/lessons',      lessonRoutes);
 app.use('/api/games',        gameRoutes);
 app.use('/api/logs',         logRoutes);
 app.use('/api/ai',           aiRoutes);
+app.use('/api/stats',        statsRoutes);
+app.use('/api/files',        fileRoutes);
 
 // ── 404 ───────────────────────────────────────
 app.use((req, res) => {

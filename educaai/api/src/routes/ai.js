@@ -9,16 +9,29 @@ const OLLAMA_URL = process.env.OLLAMA_URL || 'http://ollama:11434';
 const MODEL      = process.env.OLLAMA_MODEL || 'llama3.2:3b';
 
 // POST /api/ai/chat — Direct chat with institutional AI assistant
+// Accepts: { message: string } OR { messages: [{role, content}] }
 router.post('/chat', authenticate, requireInstitution, async (req, res) => {
-    const { message, context = {} } = req.body;
-    if (!message) return res.status(400).json({ error: 'message requerido' });
+    const { message, messages, context = {} } = req.body;
 
     const systemPrompt = buildSystemPrompt(req.user.role, req.institutionSlug, context);
+
+    let prompt;
+    if (messages && Array.isArray(messages)) {
+        // Build prompt from conversation history
+        const history = messages.map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${m.content}`).join('\n');
+        prompt = `${systemPrompt}\n\n${history}\nAsistente:`;
+    } else if (message) {
+        prompt = `${systemPrompt}\n\nUsuario: ${message}\nAsistente:`;
+    } else {
+        return res.status(400).json({ error: 'message o messages requerido' });
+    }
+
+    const lastUserMsg = messages ? messages.filter(m => m.role === 'user').pop()?.content : message;
 
     try {
         const response = await axios.post(`${OLLAMA_URL}/api/generate`, {
             model: MODEL,
-            prompt: `${systemPrompt}\n\nUsuario: ${message}\nAsistente:`,
+            prompt,
             stream: false,
             options: { temperature: 0.7, num_predict: 512 }
         }, { timeout: 30000 });
@@ -30,10 +43,10 @@ router.post('/chat', authenticate, requireInstitution, async (req, res) => {
             await query(`
                 INSERT INTO logs_students (student_id, event_type, entity_type, data)
                 VALUES ($1, 'ai_chat', 'ai_assistant', $2)
-            `, [req.user.sub, JSON.stringify({ message, response: answer })], req.schema);
+            `, [req.user.sub, JSON.stringify({ message: lastUserMsg, response: answer })], req.schema);
         }
 
-        res.json({ response: answer, model: MODEL });
+        res.json({ message: answer, response: answer, model: MODEL });
     } catch (err) {
         logger.error('AI chat error:', err.message);
         res.status(503).json({ error: 'Servicio de IA temporalmente no disponible' });

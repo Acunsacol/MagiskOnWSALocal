@@ -124,29 +124,18 @@ function runMonthlyDirectorReport(Redis $redis): void
         $schema = Config::tenantSchema($slug);
         try {
             $pdo = Database::schema($schema);
-            // Get director email
-            $stmt = $pdo->prepare("SELECT email, first_name FROM users WHERE role IN ('director', 'super_director') LIMIT 1");
+            // Get director id for InstitutionAgent
+            $stmt = $pdo->prepare("SELECT id, email, first_name FROM users WHERE role IN ('director', 'super_director') AND status = 'active' LIMIT 1");
             $stmt->execute();
             $director = $stmt->fetch();
             if (!$director) continue;
 
-            // Get stats
-            $stats = $pdo->query("
-                SELECT
-                    (SELECT COUNT(*) FROM users WHERE role = 'student') as students,
-                    (SELECT COUNT(*) FROM users WHERE role = 'teacher') as teachers,
-                    (SELECT COUNT(*) FROM game_sessions WHERE completed = true AND started_at >= NOW() - INTERVAL '30 days') as games_last_month,
-                    (SELECT AVG(score::float/NULLIF(max_score,0)*100) FROM game_sessions WHERE completed = true AND started_at >= NOW() - INTERVAL '30 days') as avg_score
-            ")->fetch();
-
             $jobPayload = [
-                'director_email'     => $director['email'],
-                'director_name'      => $director['first_name'],
-                'institution_slug'   => $slug,
-                'stats'              => $stats,
+                'director_id'      => $director['id'],
+                'institution_slug' => $slug,
             ];
 
-            // Enqueue a report generation job (TeacherAgent will handle it)
+            // InstitutionAgent handles the full report + email
             enqueueJob($redis, $slug, 'generate_monthly_report', $jobPayload, 1);
         } catch (\Throwable $e) {
             Logger::error("Monthly report error for {$slug}: " . $e->getMessage());

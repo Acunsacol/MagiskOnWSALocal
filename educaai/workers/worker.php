@@ -5,6 +5,8 @@ require_once __DIR__ . '/vendor/autoload.php';
 use EducaAI\{Config, Database, Logger, StudentAgent, TeacherAgent};
 use Predis\Client as Redis;
 
+require_once __DIR__ . '/ai/InstitutionAgent.php';
+
 $workerId = getenv('WORKER_ID') ?: '1';
 Logger::info("AI Worker #{$workerId} started");
 
@@ -17,12 +19,48 @@ $redis = new Redis([
 $studentAgent = new StudentAgent();
 $teacherAgent = new TeacherAgent();
 
+// InstitutionAgent factory — instantiated per-job with the right slug
+$getInstitutionAgent = function(string $slug) use ($redis) {
+    $db = Database::getConnection($slug);
+    return new InstitutionAgent($db, $redis, $slug);
+};
+
 $jobHandlers = [
-    'analyze_game_performance'      => [$studentAgent, 'analyzeGamePerformance'],
-    'analyze_student_full'          => [$studentAgent, 'analyzeStudentFull'],
-    'student_welcome'               => [$studentAgent, 'welcomeStudent'],
-    'generate_game_config'          => [$teacherAgent, 'generateGameConfig'],
+    'analyze_game_performance'        => [$studentAgent, 'analyzeGamePerformance'],
+    'analyze_student_full'            => [$studentAgent, 'analyzeStudentFull'],
+    'student_welcome'                 => [$studentAgent, 'welcomeStudent'],
+    'generate_game_config'            => [$teacherAgent, 'generateGameConfig'],
     'generate_curriculum_suggestions' => [$teacherAgent, 'generateCurriculumSuggestions'],
+    'generate_monthly_report'         => function(string $slug, array $payload) use ($getInstitutionAgent) {
+        $agent = $getInstitutionAgent($slug);
+        $directorId = $payload['director_id'] ?? null;
+        if (!$directorId) { Logger::warn('generate_monthly_report: missing director_id'); return; }
+        $report = $agent->generateMonthlyReport($directorId);
+        Logger::info("Monthly report generated for {$slug}", ['month' => $report['month']]);
+    },
+    'institution_rag_query'           => function(string $slug, array $payload) use ($getInstitutionAgent) {
+        $agent  = $getInstitutionAgent($slug);
+        $answer = $agent->answerQuestion(
+            $payload['question'] ?? '',
+            $payload['user_id']  ?? '',
+            $payload['user_role'] ?? 'student'
+        );
+        Logger::info("RAG query answered for {$slug}");
+        // Store answer in Redis for polling by frontend
+        if (isset($payload['query_id'])) {
+            global $redis;
+            $redis->setex("rag_answer:{$payload['query_id']}", 300, json_encode(['answer' => $answer]));
+        }
+    },
+    'index_document'                  => function(string $slug, array $payload) use ($getInstitutionAgent) {
+        $agent = $getInstitutionAgent($slug);
+        $agent->indexDocument(
+            $payload['file_id'] ?? '',
+            $payload['title']   ?? '',
+            $payload['content'] ?? ''
+        );
+        Logger::info("Document indexed for {$slug}", ['file' => $payload['file_id'] ?? '']);
+    },
 ];
 
 Logger::info("Worker ready, listening for jobs...");

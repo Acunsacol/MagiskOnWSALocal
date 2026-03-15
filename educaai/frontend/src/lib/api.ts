@@ -8,19 +8,16 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Auto-attach JWT token
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('educaai_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
-
     const institution = localStorage.getItem('educaai_institution');
     if (institution) config.headers['x-institution'] = institution;
   }
   return config;
 });
 
-// Global error handling
 api.interceptors.response.use(
   (res) => res,
   (err: AxiosError) => {
@@ -33,7 +30,6 @@ api.interceptors.response.use(
   }
 );
 
-// Auth
 export const authAPI = {
   login: (email: string, password: string, institution_slug: string) =>
     api.post('/auth/login', { email, password, institution_slug }),
@@ -42,7 +38,6 @@ export const authAPI = {
   me: () => api.get('/auth/me'),
 };
 
-// Institutions
 export const institutionsAPI = {
   list: () => api.get('/institutions'),
   create: (data: Record<string, unknown>) => api.post('/institutions', data),
@@ -50,7 +45,6 @@ export const institutionsAPI = {
   update: (slug: string, data: Record<string, unknown>) => api.patch(`/institutions/${slug}`, data),
 };
 
-// Users
 export const usersAPI = {
   list: (params?: Record<string, unknown>) => api.get('/users', { params }),
   create: (data: Record<string, unknown>) => api.post('/users', data),
@@ -58,7 +52,6 @@ export const usersAPI = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/users/${id}`, data),
 };
 
-// Courses
 export const coursesAPI = {
   list: (params?: Record<string, unknown>) => api.get('/courses', { params }),
   create: (data: Record<string, unknown>) => api.post('/courses', data),
@@ -67,7 +60,6 @@ export const coursesAPI = {
   publish: (id: string, published: boolean) => api.patch(`/courses/${id}/publish`, { published }),
 };
 
-// Lessons
 export const lessonsAPI = {
   list: (course_id: string) => api.get('/lessons', { params: { course_id } }),
   create: (data: Record<string, unknown>) => api.post('/lessons', data),
@@ -75,7 +67,6 @@ export const lessonsAPI = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/lessons/${id}`, data),
 };
 
-// Games
 export const gamesAPI = {
   start: (lesson_id: string, game_type?: string) => api.post('/games/start', { lesson_id, game_type }),
   complete: (sessionId: string, data: Record<string, unknown>) => api.post(`/games/${sessionId}/complete`, data),
@@ -83,14 +74,13 @@ export const gamesAPI = {
   leaderboard: (lessonId: string) => api.get(`/games/leaderboard/${lessonId}`),
 };
 
-// AI
 export const aiAPI = {
-  chat: (message: string, context?: Record<string, unknown>) => api.post('/ai/chat', { message, context }),
+  chat: (payload: { messages?: Array<{role:string;content:string}>; message?: string; context?: Record<string, unknown> }) =>
+    api.post('/ai/chat', payload),
   generatePlan: (data: Record<string, unknown>) => api.post('/ai/generate-plan', data),
   analyzeStudent: (student_id: string) => api.post('/ai/analyze-student', { student_id }),
 };
 
-// Logs
 export const logsAPI = {
   student: (studentId: string, params?: Record<string, unknown>) =>
     api.get(`/logs/students/${studentId}`, { params }),
@@ -99,7 +89,21 @@ export const logsAPI = {
   logEvent: (data: Record<string, unknown>) => api.post('/logs/students', data),
 };
 
-// Admin
+export const statsAPI = {
+  director: () => api.get('/stats/director'),
+  teacher: (teacher_id?: string) => api.get('/stats/teacher', { params: { teacher_id } }),
+  student: (id: string) => api.get(`/stats/student/${id}`),
+};
+
+export const filesAPI = {
+  list: (params?: Record<string, unknown>) => api.get('/files', { params }),
+  upload: (formData: FormData) => api.post('/files/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
+  getUrl: (id: string) => api.get(`/files/${id}/url`),
+  delete: (id: string) => api.delete(`/files/${id}`),
+};
+
 export const adminAPI = {
   dashboard: () => api.get('/admin/dashboard'),
   health: () => api.get('/admin/health'),
