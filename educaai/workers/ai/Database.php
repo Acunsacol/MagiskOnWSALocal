@@ -34,4 +34,12 @@ class Database
     {
         self::$pdo = null;
     }
+
+    /**
+     * Alias for get() — used by InstitutionAgent to get a PDO connection for a given slug
+     */
+    public static function getConnection(string $slug = ''): PDO
+    {
+        return self::get();
+    }
 }

@@ -2,10 +2,8 @@
 
 require_once __DIR__ . '/vendor/autoload.php';
 
-use EducaAI\{Config, Database, Logger, StudentAgent, TeacherAgent};
+use EducaAI\{Config, Database, Logger, StudentAgent, TeacherAgent, InstitutionAgent};
 use Predis\Client as Redis;
-
-require_once __DIR__ . '/ai/InstitutionAgent.php';
 
 $workerId = getenv('WORKER_ID') ?: '1';
 Logger::info("AI Worker #{$workerId} started");
@@ -38,7 +36,7 @@ $jobHandlers = [
         $report = $agent->generateMonthlyReport($directorId);
         Logger::info("Monthly report generated for {$slug}", ['month' => $report['month']]);
     },
-    'institution_rag_query'           => function(string $slug, array $payload) use ($getInstitutionAgent) {
+    'institution_rag_query'           => function(string $slug, array $payload) use ($getInstitutionAgent, &$redis) {
         $agent  = $getInstitutionAgent($slug);
         $answer = $agent->answerQuestion(
             $payload['question'] ?? '',
@@ -46,9 +44,7 @@ $jobHandlers = [
             $payload['user_role'] ?? 'student'
         );
         Logger::info("RAG query answered for {$slug}");
-        // Store answer in Redis for polling by frontend
         if (isset($payload['query_id'])) {
-            global $redis;
             $redis->setex("rag_answer:{$payload['query_id']}", 300, json_encode(['answer' => $answer]));
         }
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import Layout from '@/components/shared/Layout';
@@ -83,15 +83,15 @@ export default function ParentPage() {
               <>
                 {/* Stats */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {[
-                    { label: 'Sesiones',  value: childStats.total_sessions,  icon: Gamepad2,   color: 'text-purple-400' },
+                  {([
+                    { label: 'Sesiones',  value: String(childStats.total_sessions ?? '—'),  icon: Gamepad2,   color: 'text-purple-400' },
                     { label: 'Promedio',  value: `${Math.round(Number(childStats.avg_score||0))}%`, icon: TrendingUp, color: 'text-green-400' },
                     { label: 'Racha',     value: `${childStats.streak_days||0}d`, icon: Flame, color: 'text-orange-400' },
                     { label: 'Últ. actividad', value: childStats.last_activity_at
                         ? formatDistanceToNow(new Date(childStats.last_activity_at as string), { locale: es, addSuffix: true })
                         : 'Nunca',
                       icon: Clock, color: Number(childStats.avg_score||0) < 50 ? 'text-red-400' : 'text-blue-400' },
-                  ].map((s, i) => (
+                  ] as Array<{label:string;value:string;icon:React.ElementType;color:string}>).map((s, i) => (
                     <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i*.07 }}
                       className="card p-4 text-center">
                       <s.icon size={16} className={`${s.color} mx-auto mb-2`} />
@@ -154,11 +154,11 @@ export default function ParentPage() {
                     {(childLogs as Array<Record<string, unknown>>).map((log, i) => (
                       <div key={i} className="flex items-start gap-3 py-2 border-b border-slate-800/40 last:border-0 text-sm">
                         <span className="text-lg flex-shrink-0">
-                          {log.event_type === 'game_completed' ? '🎮' : log.event_type === 'ai_analysis' ? '🤖' : '📚'}
+                          {String(log.event_type) === 'game_completed' ? '🎮' : String(log.event_type) === 'ai_analysis' ? '🤖' : '📚'}
                         </span>
                         <div className="flex-1 min-w-0">
                           <span className="text-slate-300 capitalize">{String(log.event_type).replace(/_/g,' ')}</span>
-                          {log.ai_summary && <p className="text-xs text-slate-500 mt-0.5">{log.ai_summary as string}</p>}
+                          {!!log.ai_summary && <p className="text-xs text-slate-500 mt-0.5">{String(log.ai_summary)}</p>}
                         </div>
                         <span className="text-xs text-slate-600 flex-shrink-0">
                           {formatDistanceToNow(new Date(log.created_at as string), { locale: es, addSuffix: true })}

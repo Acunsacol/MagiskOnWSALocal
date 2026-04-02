@@ -1,4 +1,9 @@
 <?php
+
+namespace EducaAI;
+
+use PDO;
+
 /**
  * InstitutionAgent — RAG-based Q&A over institutional documents
  * Answers parent/student questions using institution knowledge base

@@ -108,7 +108,7 @@ CREATE INDEX idx_audit_institution ON public.audit_log(institution_id, created_a
 CREATE OR REPLACE FUNCTION public.create_institution_schema(p_slug TEXT)
 RETURNS VOID AS $$
 DECLARE
-    v_schema TEXT := 'inst_' || p_slug;
+    v_schema TEXT := 'inst_' || REPLACE(p_slug, '-', '_');
 BEGIN
     -- Create schema
     EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I', v_schema);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -62,13 +62,13 @@ export default function DirectorDashboard() {
     sessions: (weeklyEng.find((w: unknown) => parseInt((w as { dow: string }).dow) === i) as { sessions?: number })?.sessions || 0
   }));
 
-  const statCards = [
-    { label: 'Alumnos',      value: ov.total_students,   icon: Users,     color: 'text-brand-400',  bg: 'bg-brand-600/10' },
-    { label: 'Docentes',     value: ov.total_teachers,   icon: BookOpen,  color: 'text-green-400',  bg: 'bg-green-600/10' },
+  const statCards: Array<{ label: string; value: React.ReactNode; icon: React.ElementType; color: string; bg: string }> = [
+    { label: 'Alumnos',      value: String(ov.total_students ?? '—'),   icon: Users,     color: 'text-brand-400',  bg: 'bg-brand-600/10' },
+    { label: 'Docentes',     value: String(ov.total_teachers ?? '—'),   icon: BookOpen,  color: 'text-green-400',  bg: 'bg-green-600/10' },
     { label: 'Promedio',     value: `${Math.round(Number(ov.avg_score)||0)}%`, icon: TrendingUp, color: 'text-purple-400', bg: 'bg-purple-600/10' },
-    { label: 'Con racha 3d+',value: ov.students_on_streak, icon: Flame,   color: 'text-orange-400', bg: 'bg-orange-600/10' },
-    { label: 'En riesgo',    value: ov.inactive_students, icon: AlertTriangle, color: 'text-red-400', bg: 'bg-red-600/10' },
-    { label: 'Sesiones tot.',value: ov.total_sessions,   icon: Gamepad2,  color: 'text-yellow-400', bg: 'bg-yellow-600/10' },
+    { label: 'Con racha 3d+',value: String(ov.students_on_streak ?? '—'), icon: Flame,   color: 'text-orange-400', bg: 'bg-orange-600/10' },
+    { label: 'En riesgo',    value: String(ov.inactive_students ?? '—'), icon: AlertTriangle, color: 'text-red-400', bg: 'bg-red-600/10' },
+    { label: 'Sesiones tot.',value: String(ov.total_sessions ?? '—'),   icon: Gamepad2,  color: 'text-yellow-400', bg: 'bg-yellow-600/10' },
   ];
 
   return (

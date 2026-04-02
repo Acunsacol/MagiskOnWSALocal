@@ -38,10 +38,10 @@ router.post('/:sessionId/complete', authenticate, requireInstitution, async (req
             UPDATE game_sessions
             SET score = $2, max_score = $3, duration_sec = $4, answers = $5,
                 completed = true, completed_at = NOW()
-            WHERE id = $1 AND student_id = $2
+            WHERE id = $1 AND student_id = $6
             RETURNING *
-        `, [req.params.sessionId, req.user.sub, score, max_score, duration_sec,
-            JSON.stringify(answers)], req.schema);
+        `, [req.params.sessionId, score, max_score, duration_sec,
+            JSON.stringify(answers), req.user.sub], req.schema);
 
         if (!session) return res.status(404).json({ error: 'Sesión no encontrada' });
 

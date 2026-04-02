@@ -32,7 +32,7 @@ export default function InstitutionPage() {
   const [form, setForm] = useState({ name: '', address: '', phone: '', website: '', city: '', country: '' });
 
   useEffect(() => {
-    institutionsAPI.get(user?.institution_id || user?.slug || '')
+    institutionsAPI.get((user as unknown as { institution_id?: string })?.institution_id || user?.institution_slug || '')
       .then(res => {
         const d = res.data.institution;
         setInst(d);

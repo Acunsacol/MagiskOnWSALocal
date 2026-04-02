@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import Layout from '@/components/shared/Layout';
@@ -68,7 +68,7 @@ export default function StudentProfilePage() {
             <div className="flex-1">
               <h1 className="text-xl font-bold text-white">{user?.first_name} {user?.last_name}</h1>
               <p className="text-slate-400 text-sm">{user?.email}</p>
-              {aiProfile.learning_style && (
+              {!!aiProfile.learning_style && (
                 <div className="flex items-center gap-2 mt-2">
                   <span className="badge-blue text-xs">Estilo: {aiProfile.learning_style as string}</span>
                   <span className={`text-xs badge ${aiProfile.engagement_level === 'alto' ? 'badge-green' : aiProfile.engagement_level === 'medio' ? 'badge-yellow' : 'badge-red'} border`}>
@@ -82,12 +82,12 @@ export default function StudentProfilePage() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { label: 'Sesiones',   value: stats?.total_sessions,   icon: Gamepad2,   color: 'text-purple-400' },
+          {([
+            { label: 'Sesiones',   value: String(stats?.total_sessions ?? '—'),   icon: Gamepad2,   color: 'text-purple-400' },
             { label: 'Promedio',   value: `${Math.round(Number(stats?.avg_score||0))}%`, icon: TrendingUp, color: 'text-green-400' },
             { label: 'Racha',      value: `${stats?.streak_days||0}d`, icon: Flame,  color: 'text-orange-400' },
             { label: 'Tiempo total', value: `${Math.round(Number(stats?.total_game_time_sec||0)/60)}m`, icon: Clock, color: 'text-blue-400' },
-          ].map((s, i) => (
+          ] as Array<{label:string;value:string;icon:React.ElementType;color:string}>).map((s, i) => (
             <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i*.07 }}
               className="card p-4 text-center">
               <s.icon size={18} className={`${s.color} mx-auto mb-2`} />
@@ -123,7 +123,7 @@ export default function StudentProfilePage() {
         )}
 
         {/* AI Profile */}
-        {aiProfile.cognitive_pattern && (
+        {!!aiProfile.cognitive_pattern && (
           <div className="card p-5">
             <h3 className="font-medium text-white mb-4 text-sm flex items-center gap-2">
               <Brain size={14} className="text-purple-400" />Perfil de Aprendizaje IA
@@ -186,11 +186,11 @@ export default function StudentProfilePage() {
             {(logs as Array<Record<string, unknown>>).slice(0,10).map((log, i) => (
               <div key={i} className="flex items-start gap-3 py-2 border-b border-slate-800/50 last:border-0 text-sm">
                 <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">
-                  {log.event_type === 'game_completed' ? '🎮' : log.event_type === 'ai_analysis' ? '🤖' : '📝'}
+                  {String(log.event_type) === 'game_completed' ? '🎮' : String(log.event_type) === 'ai_analysis' ? '🤖' : '📝'}
                 </div>
                 <div className="flex-1 min-w-0">
                   <span className="text-slate-300 capitalize">{String(log.event_type).replace(/_/g,' ')}</span>
-                  {log.ai_summary && <p className="text-xs text-slate-500 mt-0.5">{log.ai_summary as string}</p>}
+                  {!!log.ai_summary && <p className="text-xs text-slate-500 mt-0.5">{String(log.ai_summary)}</p>}
                 </div>
                 <span className="text-xs text-slate-600 flex-shrink-0">
                   {formatDistanceToNow(new Date(log.created_at as string), { locale: es, addSuffix: true })}
